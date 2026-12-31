@@ -126,3 +126,16 @@ def test_bedrock_contract_requires_region_and_needs_no_model_api_key(tmp_path):
     (path / "config.yml").write_text(yaml.safe_dump(raw))
     with pytest.raises(ContractError, match="provider.region"):
         load_contract(path)
+
+
+def test_a_blank_bedrock_region_is_listed_with_the_other_blanks(tmp_path, capsys):
+    # `check` used to stop at the region alone, so the other blanks came one round later (#5).
+    from opinion_gallery import cli
+
+    path = write_contract(tmp_path, overrides={"provider": {"kind": "bedrock", "model": "<< model id >>", "region": "<< aws region >>", "profile": "org-only", "api_key_env": ""}})
+    cfg = load_contract(path).config
+    assert {"provider.model", "provider.region"} <= set(cfg.blanks())
+    assert cli.main(["check", "--contract", str(path)]) == 2
+    out = capsys.readouterr().out
+    assert "blank: provider.region" in out and "blank: provider.model" in out
+    assert "problem: provider.region is still a template blank" in out

@@ -55,7 +55,7 @@ def preflight(contract: Contract, env: Mapping[str, str]) -> list[str]:
     if not contract.guardrails_match_shipped and not cfg.guardrails.modified:
         problems.append("guardrails.md differs from the shipped copy; set guardrails.modified: true and say why in shared.md")
     for b in cfg.blanks():
-        if b.startswith(("org.name", "feed.sources", "provider.model", "review.reviewers")):
+        if b.startswith(("org.name", "feed.sources", "provider.model", "provider.region", "review.reviewers")):
             if b == "provider.model" and cfg.provider.kind == "fake":
                 continue
             problems.append(f"{b} is still a template blank")
