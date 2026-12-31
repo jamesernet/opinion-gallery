@@ -16,7 +16,7 @@ import httpx
 Fetcher = Callable[[str], bytes]
 
 TRACKING_PARAMS = {"fbclid", "gclid", "ref", "mc_cid", "mc_eid"}
-USER_AGENT = "opinion-gallery/0.1 (+https://github.com/jamesernet/agent-harness)"
+USER_AGENT = "opinion-gallery/0.1 (+https://github.com/jamesernet/opinion-gallery)"
 
 
 @dataclass(frozen=True)

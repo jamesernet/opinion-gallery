@@ -22,12 +22,13 @@ enabling external delivery.
 
 ## Vocabulary
 
-A **skill** (`skills/`) is a procedure: load it and follow the steps. An
-**agent template** (`templates/agents/`) is a reviewer's point of view aimed at
-code; it runs inside Claude Code and inherits the house rules from `rules/`. A
-**persona** is a public voice aimed at the news; it runs in its own runtime
-and inherits nothing but `guardrails.md`. The word "profile" names a
-repository setting elsewhere in this repo, so the gallery does not use it.
+The gallery started in [agent-harness](https://github.com/jamesernet/agent-harness).
+There, a **skill** is a procedure: load it and follow the steps. An **agent
+template** is a reviewer's point of view aimed at code; it runs inside Claude
+Code and inherits the house rules. A **persona** is a public voice aimed at
+the news; it runs in its own runtime and inherits nothing but `guardrails.md`.
+The word "profile" names a repository setting there, so the gallery does not
+use it.
 
 A **contract** is everything the gallery reads about one org. People write
 all of it. **Stance** is a persona's 0 to 5 judgement of one story: 0 silent
@@ -73,14 +74,14 @@ contracts/<org>/
                         fenced under its file name; rules go in persona.md
 ```
 
-The pattern lives here; the instances live in the org's own repo. Two
-contracts ship: `starter`, with every blank written `<< like this >>` and an
-italic note under each, and `emergentlabs`, a worked example built only from
-facts already public in `brand/`. See `docs/publication-boundary.md`: a real
-org's feed URLs, reviewers and private knowledge never go in this repository.
-This pack's `.gitignore` excludes `*.local.md`, including
+The code lives here; each org's contract lives in its own repo. One
+contract ships: `starter`, with every blank written `<< like this >>` and an
+italic note under each. The tests read `tests/contracts/fictional`, the starter
+filled in for an invented org. A real org's feed URLs, reviewers and private
+knowledge never go in this repository.
+This repository's `.gitignore` excludes `*.local.md`, including
 `knowledge/notes.local.md`, while the knowledge loader still reads these files.
-The rule travels with the pack when you copy it into your own repository.
+Add the same rule to the `.gitignore` of the repository your contract lives in.
 
 ## The five personas
 
@@ -104,11 +105,35 @@ copy is free to drift.
 
 ## Quick start
 
-1. Copy this directory into your repo, for example as `opinion-gallery/`.
-2. Copy `contracts/starter` to `contracts/<org>`. Fill `shared.md` first,
-   `config.yml` second, then one persona. Leave the others `enabled: false`.
+1. Make a directory for the gallery in your repo, for example
+   `opinion-gallery/`, with this `pyproject.toml`. Name the extra for your
+   `provider.kind` (`anthropic` or `bedrock`), or none for an
+   OpenAI-compatible endpoint:
+
+   ```toml
+   [project]
+   name = "org-opinion-gallery"
+   version = "0"
+   requires-python = ">=3.12"
+   dependencies = [
+     "opinion-gallery[anthropic] @ git+https://github.com/jamesernet/opinion-gallery@v0.1.0",
+   ]
+
+   [tool.uv]
+   package = false
+   ```
+
+   Run `uv lock` there and commit `uv.lock`. The lock records the commit the
+   tag names and every dependency's version, so a run installs exactly what
+   was locked.
+2. Take `contracts/starter` from the same tag's source archive and copy it to
+   `contracts/<org>`. Fill `shared.md` first, `config.yml` second, then one
+   persona. Leave the others `enabled: false`.
 3. Put the key in your environment under the name `provider.api_key_env`
-   gives. `.env.example` lists the usual names; copy it to `.env` and fill it.
+   gives. `.env.example`, in the same archive, lists the usual names; copy it
+   to `.env` and fill it. Add `.env` and `*.local.md` to your repository's
+   `.gitignore` before the first commit, so neither the key nor local
+   knowledge is committed (see [A contract](#a-contract)).
 4. Check, then run without writing anything:
 
 ```sh
@@ -149,6 +174,26 @@ Before the first run under the new paths:
 persona against a fixed story set and prints its stances, directions and reasons, for
 tuning a persona file without a live feed.
 
+## Updating
+
+An update is a change to the tag in your `pyproject.toml`, then `uv lock`.
+Read the release notes for every version you skip.
+
+A run's saved state carries a format version. A state file whose version the
+code does not recognise is treated as absent, so the next run would repeat
+the day's paid calls and forget what it has seen. A release that changes the
+format therefore reads the previous one too, or its release notes say first
+that the next run starts from an empty state.
+
+The wheel carries the code only. `contracts/starter`, `.env.example`, the
+calibration, bench and fake-reply fixtures under `fixtures/`, and the examples
+under `scheduling/` are in each tag's source archive; take them from the tag
+you install.
+
+The gallery began in agent-harness, so a bare issue number such as `#655` in
+this repository's code, tests and docs, written before the move, refers to
+`jamesernet/agent-harness`.
+
 ## Calibrate the silence before scheduling
 
 Treat each persona's values, professional principles and exclusions as the
@@ -163,13 +208,13 @@ code as a real run, before the daily draft cap, without fetching feeds,
 drafting, debating, touching state or opening issues:
 
 ```sh
-uv run --locked --extra anthropic opinion-gallery evaluate \
+uv run --locked opinion-gallery evaluate \
   --contract contracts/<org> --cases fixtures/strong-opinion-cases.json --json
 ```
 
 The included twelve calibration stories and eight held-back stories
 (`fixtures/strong-opinion-holdout.json`) are **synthetic**, with proposed labels for
-Emergent Labs' operator, builder and skeptic. They are a starting rubric to
+an org's operator, builder and skeptic. They are a starting rubric to
 review, not observations of real news or owner-approved positions. Each case
 contains a `story` in the same shape as `fetch --json`, an `expected` mapping
 from persona name to a boolean (qualifies to speak or stays silent), and a
@@ -236,7 +281,7 @@ providers. Choose a model by its measured behaviour on the labelled cases and
 live mornings. A larger model is not automatically more selective, and a
 smaller one is not useful if it only achieves silence by missing everything.
 
-`provider.kind: bedrock` uses AWS Converse (`uv sync --extra bedrock`). It can
+`provider.kind: bedrock` uses AWS Converse (the `bedrock` extra: `opinion-gallery[bedrock]`). It can
 run open-weight models without a separate model API key. For example:
 
 ```yaml
@@ -282,8 +327,8 @@ provider:
   api_key_env: ""               # a local endpoint needs no key
 ```
 
-`provider.kind: anthropic` uses the Anthropic SDK (`uv sync --extra
-anthropic`). Leave `api_key_env` empty there and the SDK resolves credentials
+`provider.kind: anthropic` uses the Anthropic SDK (the `anthropic` extra:
+`opinion-gallery[anthropic]`). Leave `api_key_env` empty there and the SDK resolves credentials
 itself, so an `ant auth login` profile works and no key file is needed. Name a
 variable instead and it must be set, or the run stops before any call.
 `provider.kind: fake` replays `fixtures/fake_replies.json` and is what the
@@ -325,7 +370,8 @@ Point "Voice" at the city's plain-language guide if it has one.
 `scheduling/github-actions.yml` runs weekday mornings on a GitHub runner,
 commits the drafts and state, and opens issues with the runner's own token.
 `scheduling/crontab.example` is the same for a machine you own. Both are
-copies to adapt, not files the runtime reads.
+copies to adapt, not files the runtime reads. Each runs in the directory that
+holds your `pyproject.toml` and contract.
 
 The Actions workflow sets `OPINION_GALLERY_GITHUB_REPO` to its repository.
 An explicit `repo: ""` or bare `repo:` (YAML null) in the contract disables

@@ -3,7 +3,7 @@ import shutil
 import subprocess
 
 import pytest
-from conftest import ROOT, STARTER, write_contract
+from conftest import FICTIONAL, ROOT, STARTER, write_contract
 
 from opinion_gallery.config import ConfigError, parse_config
 from opinion_gallery.contract import ContractError, load_contract, shipped_guardrails
@@ -39,16 +39,16 @@ def test_knowledge_files_are_read_with_the_file_each_came_from(tmp_path):
 
 
 
-@pytest.mark.parametrize("layout", ["templates/teams/opinion-gallery", "opinion-gallery"])
+@pytest.mark.parametrize("layout", [".", "opinion-gallery"])
 def test_local_knowledge_is_ignored_but_still_loaded_in_a_copied_pack(tmp_path, layout):
-    # Both the harness layout and an org's copy rely on the pack's own rules.
+    # Both this repository and a copy of it inside another repository rely on its own rules.
     # Ambient Git settings must not supply an ignore rule that hides a regression.
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env.update(HOME=str(tmp_path), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "--quiet", "--template=", str(repo)], env=env, check=True)
     pack = repo / layout
-    pack.mkdir(parents=True)
+    pack.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / ".gitignore", pack / ".gitignore")
     contract = pack / "contracts" / "starter"
     shutil.copytree(STARTER, contract)
@@ -171,13 +171,13 @@ def test_bad_provider_kind():
         parse_config(raw)
 
 
-def test_emergentlabs_example_is_filled_except_the_private_values():
-    c = load_contract(STARTER.parent / "emergentlabs")
+def test_fictional_example_is_filled_except_the_private_values():
+    c = load_contract(FICTIONAL)
     assert [p.name for p in c.enabled_personas()] == ["operator", "skeptic", "builder", "strategist"]
     assert c.persona_blanks() == []
     assert c.guardrails_match_shipped
     assert sorted(c.config.blanks()) == ["feed.sources[0].name", "feed.sources[0].url", "output.github.repo", "review.reviewers[0]"]
-    assert {p.display_name for p in c.enabled_personas()} == {"Monday", "Evidence First", "In the Open", "Long View"}
+    assert {p.display_name for p in c.enabled_personas()} == {"Shop Floor", "Show Me", "Bench Test", "Ten Years Out"}
     assert all(p.weight("LOCAL") == 0 for p in c.enabled_personas())
 
 
@@ -195,8 +195,8 @@ def test_the_shipped_contracts_leave_room_for_a_model_that_thinks():
     answer truncates the JSON a step needs, which is what 2048 did on the first
     live run. Guards against tidying these back down."""
     floor = 8000
-    for name in ("starter", "emergentlabs"):
-        budgets = load_contract(STARTER.parent / name).config.provider.max_tokens
+    for name, path in (("starter", STARTER), ("fictional", FICTIONAL)):
+        budgets = load_contract(path).config.provider.max_tokens
         assert set(budgets) == {"triage", "qualify", "draft", "debate"}, name
         assert all(v >= floor for v in budgets.values()), f"{name}: {budgets}"
 
@@ -238,7 +238,7 @@ def test_paths_are_relative_to_the_directory_the_gallery_runs_in():
 
     # The shipped contracts once prefixed both paths with `opinion-gallery/`,
     # which nested output twice when run from inside that directory (#93).
-    for contract in (STARTER, STARTER.parent / "emergentlabs"):
+    for contract in (STARTER, FICTIONAL):
         raw = yaml.safe_load((contract / "config.yml").read_text())
         assert raw["output"]["drafts_dir"] == "drafts"
         assert raw["run"]["state_file"] == ".state.json"
