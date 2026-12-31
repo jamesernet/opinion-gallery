@@ -156,3 +156,10 @@ def test_another_validation_error_gets_no_token_hint():
     with pytest.raises(LLMError) as e:
         model.complete("<!-- opinion_gallery:task=draft persona=skeptic -->", "user", max_tokens=12000)
     assert "max_tokens" not in str(e.value)
+
+
+def test_the_merge_steps_hint_names_the_draft_ceiling_it_reads():
+    # pipeline.merge is marked `merge` but reads provider.max_tokens.draft.
+    model = BedrockLLM("model", "us-west-2", client=RaisingClient("The maximum tokens you requested exceeds the model limit of 10000."))
+    with pytest.raises(LLMError, match=r"lower provider\.max_tokens\.draft \(now 12000\)"):
+        model.complete("<!-- opinion_gallery:task=merge -->", "user", max_tokens=12000)

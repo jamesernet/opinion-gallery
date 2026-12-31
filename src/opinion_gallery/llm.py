@@ -27,6 +27,8 @@ def _token_hint(error: str, system: str, max_tokens: int) -> str:
         return ""
     m = MARKER_RE.search(system)
     task = m.group("task") if m else "<task>"
+    # The merge call reads the draft ceiling (pipeline.merge), so name that key.
+    task = {"merge": "draft"}.get(task, task)
     return f"; the model's output limit is below the requested ceiling: lower provider.max_tokens.{task} (now {max_tokens}) in config.yml"
 
 
