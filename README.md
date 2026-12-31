@@ -165,10 +165,11 @@ Before the first run under the new paths:
   already judged within `skip_seen_days`.
 - On GitHub Actions, change the `for staged in …` line in your copied
   workflow in the same commit, so that it names the contract's
-  `run.state_file` and `output.drafts_dir`. Under the defaults that is
-  `.state.json drafts`. If that line and the contract disagree, the commit
-  step skips what it cannot find and still passes, losing the state or the
-  drafts.
+  `run.state_file` and `output.drafts_dir`, and keep `runs`, the workflow's
+  own report directory, which no contract setting names. Under the defaults
+  that is `.state.json drafts runs`. If that line and the contract disagree,
+  the commit step skips what it cannot find and still passes, losing the state
+  or the drafts.
 
 `opinion-gallery bench --persona skeptic --stories fixtures/stories.json` triages one
 persona against a fixed story set and prints its stances, directions and reasons, for
