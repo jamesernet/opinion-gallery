@@ -45,7 +45,11 @@ jobs:
         # and well above your longest cycle: a cycle cut off every morning pays
         # for its triage again the next day.
         timeout-minutes: 120
-        run: uv run --locked opinion-gallery run --contract contracts/<org>
+        # One report file per attempt, so a quiet morning leaves something to
+        # read once the runner is gone; the commit step below keeps it.
+        run: >-
+          uv run --locked opinion-gallery run --contract contracts/<org>
+          --report-file "runs/$(date -u +%Y-%m-%dT%H%MZ)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.md"
         env:
           # whichever of these provider.api_key_env names
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -67,11 +71,11 @@ jobs:
         run: |
           git config user.name "opinion-gallery"
           git config user.email "opinion-gallery@users.noreply.github.com"
-          # Both, because this step is named for both; only the state was staged.
+          # The state, any drafts and the run's report; once only the state was staged.
           # Each is guarded because `git add` exits 128 on a pathspec that
           # matches nothing, and on a morning when every persona stayed quiet
           # there are no drafts to stage — the quiet day is the common case.
-          for staged in .state.json drafts; do
+          for staged in .state.json drafts runs; do
             [ -e "$staged" ] && git add "$staged"
           done
           git diff --cached --quiet || git commit -m "opinion-gallery: drafts for $(date -u +%F)"
