@@ -38,8 +38,9 @@ set `draft_threshold: 5`. Existing contracts explicitly set to 4 still draft
 at 4; copying the new code does not change that setting.
 New contracts also set `editorial_gate: true`: a separate model call must
 confirm lane, materiality, factual support and added value before a candidate
-can become a draft. A failed or negative check prevents drafting. Existing
-contracts that omit this key retain their previous single-call triage.
+can become a draft. A failed or negative check prevents drafting, and the run
+report prints each refusal's reason in full under the stance table (#14).
+Existing contracts that omit this key retain their previous single-call triage.
 
 **Direction** is which way a stance of 4 or 5 points: `agrees` when the
 persona is for the action, decision or claim the item is about, `objects` when

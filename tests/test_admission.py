@@ -215,3 +215,35 @@ def test_a_cached_triage_from_before_direction_reads_as_unknown(stories):
     row = {"persona": "skeptic", "story_id": stories[0].id, "section": "SCIENCE", "stance": 5, "reason": "r", "weight": 3, "flagged": True}
     [t] = admission._cached_triages([row], {stories[0].id: stories[0]})
     assert t.direction is None and t.stance == 5
+
+
+def test_report_prints_each_editorial_refusal_in_full_under_the_table(contract, stories):
+    # The table cuts a reason to 80 characters; a refusal's reason is the point (#14).
+    from conftest import NOW
+    from opinion_gallery.run import format_report, run_cycle
+
+    contract.config.personas.enabled = ['skeptic']
+    contract.config.personas.editorial_gate = True
+    contract.config.personas.max_drafts_per_persona = 1
+    long_reason = "Proposed claim: the filing is material. " + "It fails supported and adds_value because the source gives no figure. " * 3
+    rows = [{'id': stories[0].id, 'section': 'SCIENCE', 'stance': 5, 'reason': 'Strong opinion.'}]
+    check = {'in_lane': True, 'material': True, 'supported': False, 'adds_value': False, 'reason': long_reason + "\nSecond line."}
+    fake = FakeLLM({'triage': [json.dumps({'stories': rows})], 'qualify': [json.dumps(check)]})
+    report = run_cycle(contract, fake, env={}, now=NOW, issues=False, input_stories=stories[:1])
+    text = format_report(report, contract)
+    table_row = next(line for line in text.splitlines() if line.startswith('| skeptic |'))
+    assert long_reason not in table_row
+    section = text.split('Editorial checks that refused:', 1)[1]
+    assert f'- skeptic, "{stories[0].title}":' in section
+    assert long_reason.strip() in section and "Second line." in section
+    assert all(line.startswith(("- ", "  ")) or not line for line in section.strip("\n").splitlines())
+
+
+def test_report_has_no_refusal_section_when_nothing_was_refused(contract, stories):
+    from conftest import NOW
+    from opinion_gallery.run import format_report, run_cycle
+
+    contract.config.personas.enabled = ['skeptic']
+    rows = [{'id': stories[0].id, 'section': 'SCIENCE', 'stance': 3, 'reason': 'Mild.'}]
+    report = run_cycle(contract, FakeLLM({'triage': [json.dumps({'stories': rows})]}), env={}, now=NOW, issues=False, input_stories=stories[:1])
+    assert 'Editorial checks that refused' not in format_report(report, contract)
