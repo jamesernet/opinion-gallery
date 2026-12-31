@@ -413,14 +413,15 @@ capped candidate when enabled, one draft per admitted candidate, and for
 each debated story one call per participant plus at most one merge call.
 Provider retries and malformed-JSON retries can add calls.
 
-`run` exits 0 when every feed and step worked and 2 when the contract is not
-ready. When a feed or a step failed, it exits 3 if some persona's results were
-kept, such as one persona's triage failing beside two that worked, or a failed
-editorial check on a day with no drafts, and 1 if nothing was judged at all
-(#12). Up to v0.1.0, every failure exited 1. It saves the state and any
-drafts before either exit, so the Actions workflow commits them after a failed
-run too, and rebases before it pushes so a merge made during the run does not
-reject the push. A cancelled run commits nothing (#4).
+`run` and `triage` exit 0 when every feed and step worked and 2 when the
+contract is not ready. When a feed or a step failed, they exit 3 if at least
+one persona's triage completed, such as one persona's triage failing beside
+two that worked, or a failed editorial check on a day with no drafts, and 1 if
+no triage completed or the run crashed (#12). Up to v0.1.0, every failure
+exited 1. A writing run saves the state and any drafts before either exit, so
+the Actions workflow commits them after a failed run too, and rebases before
+it pushes so a merge made during the run does not reject the push. A cancelled
+run commits nothing (#4).
 
 ## What it never does
 

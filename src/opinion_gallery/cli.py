@@ -17,10 +17,11 @@ from .contract import Contract, ContractError, load_contract
 from .llm import LLMError, build_llm
 from .run import format_report, preflight, run_cycle
 
-# A run exits 0 when everything worked, 1 when a feed or a step failed and
-# nothing was judged, 2 when the contract is not ready, and 3 when a feed or a
-# step failed but some persona's results were kept (#12). The state and any
-# drafts are saved before the exit, so a scheduler keeps them on 1 and 3 alike.
+# `run` and `triage` exit 0 when everything worked, 1 when a feed or a step
+# failed and no persona's triage completed, 2 when the contract is not ready,
+# and 3 when a feed or a step failed but at least one triage completed (#12).
+# A writing run saves the state and any drafts before the exit, so a scheduler
+# keeps them on 1 and 3 alike.
 EXIT_OK, EXIT_RUNTIME, EXIT_CONFIG, EXIT_PARTIAL = 0, 1, 2, 3
 IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
