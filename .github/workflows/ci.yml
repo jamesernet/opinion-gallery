@@ -1,0 +1,30 @@
+# CI for opinion-gallery: the pytest suite, with both provider extras, on
+# Linux and macOS. Actions are named by commit SHA and uv by exact version, so
+# nothing upstream changes what runs without an edit here.
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - name: Run tests
+        run: uv run --locked --extra anthropic --extra bedrock pytest -q
