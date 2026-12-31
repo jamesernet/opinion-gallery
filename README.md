@@ -128,10 +128,12 @@ copy is free to drift.
    was locked.
 2. Take `contracts/starter` from the same tag's source archive and copy it to
    `contracts/<org>`. Fill `shared.md` first, `config.yml` second, then one
-   persona. Leave the others `enabled: false`. Add `*.local.md` to your
-   repository's `.gitignore` (see [A contract](#a-contract)).
+   persona. Leave the others `enabled: false`.
 3. Put the key in your environment under the name `provider.api_key_env`
-   gives. `.env.example` lists the usual names; copy it to `.env` and fill it.
+   gives. `.env.example`, in the same archive, lists the usual names; copy it
+   to `.env` and fill it. Add `.env` and `*.local.md` to your repository's
+   `.gitignore` before the first commit, so neither the key nor local
+   knowledge is committed (see [A contract](#a-contract)).
 4. Check, then run without writing anything:
 
 ```sh
@@ -183,9 +185,14 @@ the day's paid calls and forget what it has seen. A release that changes the
 format therefore reads the previous one too, or its release notes say first
 that the next run starts from an empty state.
 
-The wheel carries the code only. `contracts/starter`, the calibration and
-bench fixtures under `fixtures/`, and the examples under `scheduling/` are in
-each tag's source archive; take them from the tag you install.
+The wheel carries the code only. `contracts/starter`, `.env.example`, the
+calibration, bench and fake-reply fixtures under `fixtures/`, and the examples
+under `scheduling/` are in each tag's source archive; take them from the tag
+you install.
+
+The gallery began in agent-harness, so a bare issue number such as `#655` in
+this repository's code, tests and docs, written before the move, refers to
+`jamesernet/agent-harness`.
 
 ## Calibrate the silence before scheduling
 
@@ -201,13 +208,13 @@ code as a real run, before the daily draft cap, without fetching feeds,
 drafting, debating, touching state or opening issues:
 
 ```sh
-uv run --locked --extra anthropic opinion-gallery evaluate \
+uv run --locked opinion-gallery evaluate \
   --contract contracts/<org> --cases fixtures/strong-opinion-cases.json --json
 ```
 
 The included twelve calibration stories and eight held-back stories
 (`fixtures/strong-opinion-holdout.json`) are **synthetic**, with proposed labels for
-Emergent Labs' operator, builder and skeptic. They are a starting rubric to
+an org's operator, builder and skeptic. They are a starting rubric to
 review, not observations of real news or owner-approved positions. Each case
 contains a `story` in the same shape as `fetch --json`, an `expected` mapping
 from persona name to a boolean (qualifies to speak or stays silent), and a
@@ -274,7 +281,7 @@ providers. Choose a model by its measured behaviour on the labelled cases and
 live mornings. A larger model is not automatically more selective, and a
 smaller one is not useful if it only achieves silence by missing everything.
 
-`provider.kind: bedrock` uses AWS Converse (`uv sync --extra bedrock`). It can
+`provider.kind: bedrock` uses AWS Converse (the `bedrock` extra: `opinion-gallery[bedrock]`). It can
 run open-weight models without a separate model API key. For example:
 
 ```yaml
@@ -320,8 +327,8 @@ provider:
   api_key_env: ""               # a local endpoint needs no key
 ```
 
-`provider.kind: anthropic` uses the Anthropic SDK (`uv sync --extra
-anthropic`). Leave `api_key_env` empty there and the SDK resolves credentials
+`provider.kind: anthropic` uses the Anthropic SDK (the `anthropic` extra:
+`opinion-gallery[anthropic]`). Leave `api_key_env` empty there and the SDK resolves credentials
 itself, so an `ant auth login` profile works and no key file is needed. Name a
 variable instead and it must be set, or the run stops before any call.
 `provider.kind: fake` replays `fixtures/fake_replies.json` and is what the
