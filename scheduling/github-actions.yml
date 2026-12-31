@@ -40,8 +40,11 @@ jobs:
       - name: Run the gallery
         working-directory: opinion-gallery
         # A step timeout is a failure, so the commit step below still runs. A
-        # job timeout cancels the job, and a cancelled job skips that step.
-        timeout-minutes: 20
+        # job timeout cancels the job, and a cancelled job skips that step, so
+        # keep this under the job's limit (360 minutes unless the job sets one)
+        # and well above your longest cycle: a cycle cut off every morning pays
+        # for its triage again the next day.
+        timeout-minutes: 120
         run: uv run --locked opinion-gallery run --contract contracts/<org>
         env:
           # whichever of these provider.api_key_env names

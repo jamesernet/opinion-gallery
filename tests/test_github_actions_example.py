@@ -14,10 +14,13 @@ from conftest import ROOT
 WORKFLOW = ROOT / "scheduling" / "github-actions.yml"
 
 
+def _job() -> dict:
+    (job,) = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"].values()
+    return job
+
+
 def _steps() -> dict[str, dict]:
-    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
-    (job,) = jobs.values()
-    return {s["name"]: s for s in job["steps"] if "name" in s}
+    return {s["name"]: s for s in _job()["steps"] if "name" in s}
 
 
 def test_the_commit_step_runs_after_a_failed_run_but_not_a_cancelled_one():
@@ -28,8 +31,9 @@ def test_the_commit_step_runs_after_a_failed_run_but_not_a_cancelled_one():
 def test_the_run_step_times_out_as_a_failure_so_the_commit_step_still_runs():
     # A job-level timeout cancels the job, and a cancelled job skips a step
     # guarded by !cancelled(). A step-level timeout is a failure.
+    # GitHub's job limit is 360 minutes unless the job sets its own.
     run = _steps()["Run the gallery"]
-    assert isinstance(run.get("timeout-minutes"), int)
+    assert run["timeout-minutes"] < _job().get("timeout-minutes", 360)
 
 
 def test_the_push_replays_the_commit_on_top_of_anything_merged_meanwhile():
