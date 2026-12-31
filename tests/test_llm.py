@@ -225,3 +225,19 @@ def test_triage_stance_stays_bounded_without_numerical_constraints():
     for bad in (-1, 6):
         with pytest.raises(LLMJsonError):
             validate({"stories": [{**row, "stance": bad}]}, prompts.TRIAGE_SCHEMA)
+
+
+def test_anthropic_token_ceiling_error_names_the_setting_to_lower():
+    class BadRequestError(Exception):
+        pass
+
+    class Refusing:
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kwargs):
+            raise BadRequestError("Error code: 400 - max_tokens: 12000 > 8192, which is the maximum allowed number of output tokens for this model")
+
+    model = AnthropicLLM("k", "claude-opus-5", client=Refusing())
+    with pytest.raises(LLMError, match=r"lower provider\.max_tokens\.qualify \(now 12000\) in config\.yml"):
+        model.complete("<!-- opinion_gallery:task=qualify persona=skeptic -->", "user", max_tokens=12000)

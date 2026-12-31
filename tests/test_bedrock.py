@@ -126,3 +126,33 @@ def test_bedrock_contract_requires_region_and_needs_no_model_api_key(tmp_path):
     (path / "config.yml").write_text(yaml.safe_dump(raw))
     with pytest.raises(ContractError, match="provider.region"):
         load_contract(path)
+
+
+class ValidationException(Exception):
+    """Named as botocore names the error a model raises for a request it will not take."""
+
+
+class RaisingClient:
+    def __init__(self, message):
+        self.message = message
+
+    def converse(self, **kwargs):
+        raise ValidationException(f"An error occurred (ValidationException) when calling the Converse operation: {self.message}")
+
+
+def test_a_token_ceiling_above_the_models_limit_names_the_setting_to_lower():
+    # Every call used to fail with the provider's text alone, and `check` still said ready (#11).
+    model = BedrockLLM("amazon.nova-pro-v1:0", "us-west-2", client=RaisingClient("The maximum tokens you requested exceeds the model limit of 10000."))
+    system = "<!-- opinion_gallery:task=triage persona=skeptic -->\npersona"
+    with pytest.raises(LLMError) as e:
+        model.complete(system, "user", max_tokens=12000)
+    message = str(e.value)
+    assert "ValidationException" in message and "model limit of 10000" in message
+    assert "lower provider.max_tokens.triage (now 12000) in config.yml" in message
+
+
+def test_another_validation_error_gets_no_token_hint():
+    model = BedrockLLM("model", "us-west-2", client=RaisingClient("The provided model identifier is invalid."))
+    with pytest.raises(LLMError) as e:
+        model.complete("<!-- opinion_gallery:task=draft persona=skeptic -->", "user", max_tokens=12000)
+    assert "max_tokens" not in str(e.value)
