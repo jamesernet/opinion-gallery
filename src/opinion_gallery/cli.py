@@ -130,7 +130,14 @@ def cmd_run(args: argparse.Namespace, triage_only: bool = False) -> int:
     if getattr(args, "json", False):
         print(json.dumps([t.__dict__ for t in report.triages], indent=2))
     else:
-        print(format_report(report, contract), end="")
+        text = format_report(report, contract)
+        print(text, end="")
+        # The report is otherwise only printed, so a quiet scheduled day would
+        # leave nothing to read once the runner is gone (#3).
+        if getattr(args, "report_file", None):
+            target = Path(args.report_file)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
     if not (report.feed_errors or report.failures):
         return EXIT_OK
     return EXIT_PARTIAL if report.triages else EXIT_RUNTIME
@@ -237,6 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--no-issues", action="store_true", help="write drafts but open no issues")
     run.add_argument("--force", action="store_true", help="ignore cached steps for this date")
     run.add_argument("--personas", help="comma-separated subset of enabled personas")
+    run.add_argument("--report-file", help="also write the printed report to this path, on a quiet or failed day too")
     run.set_defaults(func=cmd_run)
 
     tr = sub.add_parser("triage", help="fetch and triage only; prints the stance table, writes nothing")

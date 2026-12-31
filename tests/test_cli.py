@@ -237,3 +237,33 @@ def test_every_triage_failing_is_nothing_judged(tmp_path, capsys, monkeypatch):
 
     replies = {k: v for k, v in json.loads((FIXTURES / "fake_replies.json").read_text()).items() if not k.startswith("triage")}
     assert _run_with(tmp_path, monkeypatch, fetch=file_fetch, replies=replies) == cli.EXIT_RUNTIME
+
+
+def test_report_file_holds_the_printed_report_on_a_quiet_or_failed_day(tmp_path, capsys, monkeypatch):
+    # A scheduled quiet day used to leave no report anywhere but stdout (#3).
+    import opinion_gallery.run as run_mod
+    from conftest import SOURCES, file_fetch
+
+    def fetch(url):
+        if url == SOURCES[-1].url:
+            raise OSError("connection reset")
+        return file_fetch(url)
+
+    monkeypatch.setattr(run_mod.feeds, "http_fetch", fetch)
+    c = write_contract(tmp_path)
+    target = tmp_path / "runs" / "nested" / "today.md"
+    code = cli.main(["run", "--contract", str(c), "--no-issues", "--date", "2026-11-03", "--fake-replies", str(FIXTURES / "fake_replies.json"), "--report-file", str(target)])
+    out = capsys.readouterr().out
+    assert code != 0 and target.read_text(encoding="utf-8") == out
+    assert "Feeds that failed:" in out
+
+
+def test_report_file_is_written_on_a_report_only_run(tmp_path, capsys, monkeypatch):
+    import opinion_gallery.run as run_mod
+    from conftest import file_fetch
+
+    monkeypatch.setattr(run_mod.feeds, "http_fetch", file_fetch)
+    c = write_contract(tmp_path)
+    target = tmp_path / "report.md"
+    code = cli.main(["run", "--contract", str(c), "--report-only", "--date", "2026-11-03", "--fake-replies", str(FIXTURES / "fake_replies.json"), "--report-file", str(target)])
+    assert code == 0 and target.read_text(encoding="utf-8") == capsys.readouterr().out

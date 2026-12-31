@@ -38,8 +38,9 @@ set `draft_threshold: 5`. Existing contracts explicitly set to 4 still draft
 at 4; copying the new code does not change that setting.
 New contracts also set `editorial_gate: true`: a separate model call must
 confirm lane, materiality, factual support and added value before a candidate
-can become a draft. A failed or negative check prevents drafting. Existing
-contracts that omit this key retain their previous single-call triage.
+can become a draft. A failed or negative check prevents drafting, and the run
+report prints each refusal's reason in full under the stance table (#14).
+Existing contracts that omit this key retain their previous single-call triage.
 
 **Direction** is which way a stance of 4 or 5 points: `agrees` when the
 persona is for the action, decision or claim the item is about, `objects` when
@@ -165,10 +166,11 @@ Before the first run under the new paths:
   already judged within `skip_seen_days`.
 - On GitHub Actions, change the `for staged in …` line in your copied
   workflow in the same commit, so that it names the contract's
-  `run.state_file` and `output.drafts_dir`. Under the defaults that is
-  `.state.json drafts`. If that line and the contract disagree, the commit
-  step skips what it cannot find and still passes, losing the state or the
-  drafts.
+  `run.state_file` and `output.drafts_dir`, and keep `runs`, the workflow's
+  own report directory, which no contract setting names. Under the defaults
+  that is `.state.json drafts runs`. If that line and the contract disagree,
+  the commit step skips what it cannot find and still passes, losing the state
+  or the drafts.
 
 `opinion-gallery bench --persona skeptic --stories fixtures/stories.json` triages one
 persona against a fixed story set and prints its stances, directions and reasons, for
@@ -368,7 +370,9 @@ Point "Voice" at the city's plain-language guide if it has one.
 ## Running it on a schedule
 
 `scheduling/github-actions.yml` runs weekday mornings on a GitHub runner,
-commits the drafts and state, and opens issues with the runner's own token.
+commits the drafts, the state and each attempt's report under `runs/`, and
+opens issues with the runner's own token. `run --report-file <path>` writes the
+printed report to a file as well, on a quiet or failed day too (#3).
 `scheduling/crontab.example` is the same for a machine you own. Both are
 copies to adapt, not files the runtime reads. Each runs in the directory that
 holds your `pyproject.toml` and contract.
