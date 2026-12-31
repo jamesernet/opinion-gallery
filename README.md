@@ -368,7 +368,9 @@ Point "Voice" at the city's plain-language guide if it has one.
 ## Running it on a schedule
 
 `scheduling/github-actions.yml` runs weekday mornings on a GitHub runner,
-commits the drafts and state, and opens issues with the runner's own token.
+commits the drafts, the state and each attempt's report under `runs/`, and
+opens issues with the runner's own token. `run --report-file <path>` writes the
+printed report to a file as well, on a quiet or failed day too (#3).
 `scheduling/crontab.example` is the same for a machine you own. Both are
 copies to adapt, not files the runtime reads. Each runs in the directory that
 holds your `pyproject.toml` and contract.
