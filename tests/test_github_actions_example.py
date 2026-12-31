@@ -1,8 +1,9 @@
 """The shipped GitHub Actions example keeps what a failed run paid for (#4).
 
-`run` saves the state and any drafts, then exits 1 when a feed or a step failed
-(cli.py). On an ephemeral runner, a commit step that is skipped after that exit
-loses both, and the next run pays for the same calls again.
+`run` saves the state and any drafts, then exits non-zero when a feed or a step
+failed (cli.py: 1, or 3 when some results were kept). On an ephemeral runner, a
+commit step that is skipped after that exit loses both, and the next run pays
+for the same calls again.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ def test_the_push_replays_the_commit_on_top_of_anything_merged_meanwhile():
     assert lines.index("git pull --rebase") < lines.index("git push")
 
 
-def test_a_run_with_a_dead_feed_exits_1_after_saving_state_and_drafts(tmp_path, monkeypatch):
+def test_a_run_with_a_dead_feed_exits_non_zero_after_saving_state_and_drafts(tmp_path, monkeypatch):
     # What the commit step relies on: the exit code comes after the save.
     import opinion_gallery.run as run_mod
     from conftest import FIXTURES, SOURCES, file_fetch, write_contract
@@ -60,6 +61,8 @@ def test_a_run_with_a_dead_feed_exits_1_after_saving_state_and_drafts(tmp_path, 
     monkeypatch.setattr(run_mod.feeds, "http_fetch", fetch)
     c = write_contract(tmp_path)
     code = cli.main(["run", "--contract", str(c), "--no-issues", "--date", "2026-11-03", "--fake-replies", str(FIXTURES / "fake_replies.json")])
-    assert code == cli.EXIT_RUNTIME == 1
+    # The other feed was judged, so this is a partial run (#12); either code
+    # fails the step, and the commit step runs after it.
+    assert code == cli.EXIT_PARTIAL
     assert (tmp_path / "state.json").is_file()
     assert any((tmp_path / "drafts").rglob("*.md"))
