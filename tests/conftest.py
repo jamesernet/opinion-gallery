@@ -14,6 +14,8 @@ from opinion_gallery.llm import FakeLLM
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 STARTER = ROOT / "contracts" / "starter"
+# An invented org, filled in, so no test reads a real org's contract.
+FICTIONAL = ROOT / "tests" / "contracts" / "fictional"
 NOW = datetime(2026, 11, 3, 6, 0, tzinfo=timezone.utc)
 FEED_FILES = {
     "https://example.org/wire.xml": FIXTURES / "feed-rss.xml",

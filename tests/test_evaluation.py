@@ -130,12 +130,6 @@ def test_score_four_stays_out_of_the_review_queue_at_threshold_five(contract, st
         'advocate': 'e4aaabc29b8e91c59dbd1e25fbef594627008868899f617da4b6046ed6d2f200',
         'strategist': '9f52c2e9f275465cabe580fbc1a0129f080178fbef64d66f88d92ea7441ce014',
     }),
-    ('emergentlabs', {
-        'operator': 'f0e28a8ae14179ee63e7d64d293090b124dc6ca0845ec230f31d3bb81b2d2d47',
-        'skeptic': '31b6d7525d6c9249eefeb14f4068a35f5b74fb327235b228bb2b42bbde5caec6',
-        'builder': '9e787643b4e3f023c2811f326415fc03efcafd7168f88b3bacd9682ea9c7959c',
-        'strategist': 'f177b6bbf1bf40984ced5b802f954c3d97764ec8d9231059652e2d22a2431bd8',
-    }),
 ])
 def test_shipped_contract_prompt_fingerprints_survive_admission_extraction(contract_name, expected):
     import hashlib
