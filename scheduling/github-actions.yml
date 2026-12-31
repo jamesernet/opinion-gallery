@@ -1,6 +1,8 @@
-# Copy to .github/workflows/opinion-gallery.yml in the org's repo, where the gallery
-# directory and the contract live. Adjust the contract path and the secret
-# name to match provider.api_key_env in config.yml.
+# Copy to .github/workflows/opinion-gallery.yml in the org's repo. It runs in the
+# gallery directory the README's quick start makes, which holds pyproject.toml,
+# uv.lock and the contract. Adjust the contract path and the secret name to
+# match provider.api_key_env in config.yml.
+# The provider extra is named in pyproject.toml, so the run passes none.
 #
 # What this does on each run: fetch, triage, draft, debate, write drafts/ and
 # the state file, open one issue per piece from the runner's own token, then
@@ -37,7 +39,7 @@ jobs:
           enable-cache: true
       - name: Run the gallery
         working-directory: opinion-gallery
-        run: uv run --locked --extra anthropic opinion-gallery run --contract contracts/<org>
+        run: uv run --locked opinion-gallery run --contract contracts/<org>
         env:
           # whichever of these provider.api_key_env names
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

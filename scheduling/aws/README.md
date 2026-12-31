@@ -34,7 +34,9 @@ failure queue. No email, Slack or public notifications are configured.
 
 ## Build and inspect
 
-From the gallery root, with `uv` installed:
+From a checkout of the release tag you install, with `uv` installed. The
+packager builds from that checkout's source and `uv.lock`, not from an
+installed package; `--contract` takes your contract from wherever it lives:
 
 ```sh
 uv run --locked --extra bedrock python scheduling/aws/package.py \
