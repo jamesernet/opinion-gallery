@@ -53,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }} # gh is preinstalled on runners and reads this
           OPINION_GALLERY_GITHUB_REPO: ${{ github.repository }}
       - name: Commit drafts and state
-        # Also after a failed run: `run` exits 1 when a feed or a step fails,
+        # Also after a failed run: `run` exits 1 or 3 when a feed or a step fails,
         # but only after it has saved the state and any drafts it paid for.
         # Skipping this step would drop them and the next run would pay again.
         if: ${{ !cancelled() }}

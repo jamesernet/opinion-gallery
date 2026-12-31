@@ -165,7 +165,8 @@ def test_cli_reports_a_failed_editorial_check_as_failure(tmp_path, stories, monk
     monkeypatch.setattr(cli, "_llm", lambda *args: fake)
     monkeypatch.setattr(cli.feeds, "http_fetch", file_fetch)
     code = cli.main(["run", "--contract", str(contract_path), "--date", "2026-11-03", "--report-only"])
-    assert code == 1
+    # Triage was kept and a later step failed: a partial run (#12).
+    assert code == cli.EXIT_PARTIAL
     assert "Steps that failed" in capsys.readouterr().out
 
 

@@ -185,3 +185,55 @@ def test_triage_json_says_which_way_each_opinion_points(tmp_path, capsys, monkey
     assert all("direction" in row for row in rows)
     assert sorted(row["direction"] for row in rows if row["stance"] >= 4) == ["agrees", "agrees", "mixed", "objects", "objects"]
     assert all(row["direction"] is None for row in rows if row["stance"] < 4)
+
+
+# Exit codes for a run (#12): 0 ok, 1 nothing was judged, 2 not ready, 3 partial.
+
+
+def _run_with(tmp_path, monkeypatch, *, fetch, replies: dict) -> int:
+    import opinion_gallery.run as run_mod
+
+    monkeypatch.setattr(run_mod.feeds, "http_fetch", fetch)
+    path = tmp_path / "replies.json"
+    path.write_text(json.dumps(replies))
+    c = write_contract(tmp_path)
+    return cli.main(["run", "--contract", str(c), "--no-issues", "--date", "2026-11-03", "--fake-replies", str(path)])
+
+
+def test_one_personas_failed_triage_is_a_partial_run_that_exits_3(tmp_path, capsys, monkeypatch):
+    from conftest import file_fetch
+
+    replies = json.loads((FIXTURES / "fake_replies.json").read_text())
+    del replies["triage:operator"]
+    code = _run_with(tmp_path, monkeypatch, fetch=file_fetch, replies=replies)
+    out = capsys.readouterr().out
+    assert code == cli.EXIT_PARTIAL == 3
+    assert "triage operator" in out and "| skeptic |" in out
+    assert (tmp_path / "state.json").is_file()
+
+
+def test_a_dead_feed_beside_a_live_one_is_a_partial_run(tmp_path, capsys, monkeypatch):
+    from conftest import SOURCES, file_fetch
+
+    def fetch(url):
+        if url == SOURCES[-1].url:
+            raise OSError("connection reset")
+        return file_fetch(url)
+
+    replies = json.loads((FIXTURES / "fake_replies.json").read_text())
+    assert _run_with(tmp_path, monkeypatch, fetch=fetch, replies=replies) == cli.EXIT_PARTIAL
+
+
+def test_a_run_that_judged_nothing_exits_1(tmp_path, capsys, monkeypatch):
+    def fetch(url):
+        raise OSError("no network")
+
+    replies = json.loads((FIXTURES / "fake_replies.json").read_text())
+    assert _run_with(tmp_path, monkeypatch, fetch=fetch, replies=replies) == cli.EXIT_RUNTIME == 1
+
+
+def test_every_triage_failing_is_nothing_judged(tmp_path, capsys, monkeypatch):
+    from conftest import file_fetch
+
+    replies = {k: v for k, v in json.loads((FIXTURES / "fake_replies.json").read_text()).items() if not k.startswith("triage")}
+    assert _run_with(tmp_path, monkeypatch, fetch=file_fetch, replies=replies) == cli.EXIT_RUNTIME
