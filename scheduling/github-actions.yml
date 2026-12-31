@@ -39,6 +39,12 @@ jobs:
           enable-cache: true
       - name: Run the gallery
         working-directory: opinion-gallery
+        # A step timeout is a failure, so the commit step below still runs. A
+        # job timeout cancels the job, and a cancelled job skips that step, so
+        # keep this under the job's limit (360 minutes unless the job sets one)
+        # and well above your longest cycle: a cycle cut off every morning pays
+        # for its triage again the next day.
+        timeout-minutes: 120
         run: uv run --locked opinion-gallery run --contract contracts/<org>
         env:
           # whichever of these provider.api_key_env names
@@ -47,6 +53,10 @@ jobs:
           GH_TOKEN: ${{ github.token }} # gh is preinstalled on runners and reads this
           OPINION_GALLERY_GITHUB_REPO: ${{ github.repository }}
       - name: Commit drafts and state
+        # Also after a failed run: `run` exits 1 when a feed or a step fails,
+        # but only after it has saved the state and any drafts it paid for.
+        # Skipping this step would drop them and the next run would pay again.
+        if: ${{ !cancelled() }}
         # Same working-directory as the run step, because the paths below are the
         # ones config.yml declares and those are relative to the directory the
         # gallery runs in. Without it this step's cwd is the workspace root, the
@@ -65,4 +75,8 @@ jobs:
             [ -e "$staged" ] && git add "$staged"
           done
           git diff --cached --quiet || git commit -m "opinion-gallery: drafts for $(date -u +%F)"
+          # Something may have been merged while the cycle ran. Only this job
+          # writes these paths, so replaying its commit on top is safe; a bare
+          # push would be rejected and the state lost with the runner.
+          git pull --rebase
           git push

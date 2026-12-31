@@ -413,6 +413,9 @@ capped candidate when enabled, one draft per admitted candidate, and for
 each debated story one call per participant plus at most one merge call.
 Provider retries and malformed-JSON retries can add calls. Any feed or step
 failure makes the CLI exit 1, including a failed check on a day with no drafts.
+It saves the state and any drafts first, so the Actions workflow commits them
+after a failed run too, and rebases before it pushes so a merge made during
+the run does not reject the push. A cancelled run commits nothing (#4).
 
 ## What it never does
 

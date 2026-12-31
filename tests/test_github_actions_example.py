@@ -1,0 +1,65 @@
+"""The shipped GitHub Actions example keeps what a failed run paid for (#4).
+
+`run` saves the state and any drafts, then exits 1 when a feed or a step failed
+(cli.py). On an ephemeral runner, a commit step that is skipped after that exit
+loses both, and the next run pays for the same calls again.
+"""
+
+from __future__ import annotations
+
+import yaml
+
+from conftest import ROOT
+
+WORKFLOW = ROOT / "scheduling" / "github-actions.yml"
+
+
+def _job() -> dict:
+    (job,) = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"].values()
+    return job
+
+
+def _steps() -> dict[str, dict]:
+    return {s["name"]: s for s in _job()["steps"] if "name" in s}
+
+
+def test_the_commit_step_runs_after_a_failed_run_but_not_a_cancelled_one():
+    commit = _steps()["Commit drafts and state"]
+    assert commit.get("if") == "${{ !cancelled() }}"
+
+
+def test_the_run_step_times_out_as_a_failure_so_the_commit_step_still_runs():
+    # A job-level timeout cancels the job, and a cancelled job skips a step
+    # guarded by !cancelled(). A step-level timeout is a failure.
+    # GitHub's job limit is 360 minutes unless the job sets its own.
+    run = _steps()["Run the gallery"]
+    assert run["timeout-minutes"] < _job().get("timeout-minutes", 360)
+
+
+def test_the_push_replays_the_commit_on_top_of_anything_merged_meanwhile():
+    script = _steps()["Commit drafts and state"]["run"]
+    lines = [line.strip() for line in script.splitlines()]
+    assert "git pull --rebase" in lines
+    assert lines.index("git pull --rebase") < lines.index("git push")
+
+
+def test_a_run_with_a_dead_feed_exits_1_after_saving_state_and_drafts(tmp_path, monkeypatch):
+    # What the commit step relies on: the exit code comes after the save.
+    import opinion_gallery.run as run_mod
+    from conftest import FIXTURES, SOURCES, file_fetch, write_contract
+
+    from opinion_gallery import cli
+
+    dead = SOURCES[-1].url
+
+    def fetch(url: str) -> bytes:
+        if url == dead:
+            raise OSError("connection reset")
+        return file_fetch(url)
+
+    monkeypatch.setattr(run_mod.feeds, "http_fetch", fetch)
+    c = write_contract(tmp_path)
+    code = cli.main(["run", "--contract", str(c), "--no-issues", "--date", "2026-11-03", "--fake-replies", str(FIXTURES / "fake_replies.json")])
+    assert code == cli.EXIT_RUNTIME == 1
+    assert (tmp_path / "state.json").is_file()
+    assert any((tmp_path / "drafts").rglob("*.md"))
