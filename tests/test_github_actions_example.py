@@ -8,6 +8,8 @@ for the same calls again.
 
 from __future__ import annotations
 
+import re
+
 import yaml
 
 from conftest import ROOT
@@ -66,3 +68,36 @@ def test_a_run_with_a_dead_feed_exits_non_zero_after_saving_state_and_drafts(tmp
     assert code == cli.EXIT_PARTIAL
     assert (tmp_path / "state.json").is_file()
     assert any((tmp_path / "drafts").rglob("*.md"))
+
+
+def _bedrock_workflow() -> dict:
+    # The example as a Bedrock user would have it: every "Bedrock only" comment
+    # block uncommented (#2).
+    out, block = [], False
+    for line in WORKFLOW.read_text(encoding="utf-8").splitlines():
+        body = line.lstrip()
+        indent = line[: len(line) - len(body)]
+        if body.startswith("# id-token: write"):
+            out.append(indent + body[2:])
+        elif body.startswith("# - uses: aws-actions/configure-aws-credentials@"):
+            block = True
+            out.append(indent + body[2:])
+        elif block and body.startswith("#   "):
+            out.append(indent + body[2:])
+        else:
+            block = False
+            out.append(line)
+    return yaml.safe_load("\n".join(out))
+
+
+def test_the_commented_bedrock_sign_in_parses_and_comes_before_the_run():
+    workflow = _bedrock_workflow()
+    assert workflow["permissions"]["id-token"] == "write"
+    (job,) = workflow["jobs"].values()
+    uses = [s.get("uses", "") for s in job["steps"]]
+    (i,) = [n for n, u in enumerate(uses) if u.startswith("aws-actions/configure-aws-credentials@")]
+    assert re.fullmatch(r"aws-actions/configure-aws-credentials@[0-9a-f]{40}", uses[i])
+    names = [s.get("name") for s in job["steps"]]
+    assert i < names.index("Run the gallery")
+    # The profile the gallery's preflight insists on off AWS compute.
+    assert job["steps"][i]["with"]["aws-profile"].strip()
