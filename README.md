@@ -304,7 +304,14 @@ provider:
 On AWS, remove `profile` and give the worker an IAM role with access to the
 chosen model. Locally, name the intended org's profile: preflight refuses an
 empty `profile` unless `AWS_EXECUTION_ENV` says the run is on AWS compute, so an
-absent setting cannot silently route to a personal login. Model and regional availability do
+absent setting cannot silently route to a personal login.
+A profile made by `aws login` holds console credentials, which botocore reads
+only with its CRT add-on: without it the first model call fails asking for
+`botocore[crt]`, though `check` says ready, because `check` loads no
+credentials. Add it to your project's dependencies, or run with
+`uv run --locked --with "botocore[crt]" …`. The `bedrock` extra leaves it out
+because it is a large native library that a role on AWS compute and an SSO
+profile do not need (#10). Model and regional availability do
 not prove invocation access; test a call with that identity. Converse models
 can differ in system-prompt support and output limits. The adapter reports
 blocked or truncated output as a failure, and `evaluate --json` includes
