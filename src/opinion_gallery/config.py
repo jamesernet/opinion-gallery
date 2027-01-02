@@ -135,6 +135,8 @@ class Config:
                 out.append(f"feed.sources[{i}].name")
         if is_blank(self.provider.model):
             out.append("provider.model")
+        if is_blank(self.provider.region):
+            out.append("provider.region")
         if is_blank(self.output.github.repo):
             out.append("output.github.repo")
         for i, a in enumerate(self.output.github.assignees):
@@ -233,7 +235,9 @@ def parse_config(raw: Mapping[str, Any]) -> Config:
         provider.max_tokens.update({k: int(v) for k, v in p["max_tokens"].items()})
     if provider.kind not in PROVIDER_KINDS:
         raise ConfigError(f"provider.kind must be one of {sorted(PROVIDER_KINDS)}, not `{provider.kind}`")
-    if provider.kind == "bedrock" and (not provider.region or is_blank(provider.region)):
+    # A `<< blank >>` region is listed with the other blanks by `check`, so a
+    # contract is filled in one round; only an empty one is refused here (#5).
+    if provider.kind == "bedrock" and not provider.region.strip():
         raise ConfigError("provider.region is required for bedrock")
 
     pe = _section(raw, "personas")

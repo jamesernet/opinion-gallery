@@ -6,3 +6,4 @@ __pycache__/
 # Run output when the gallery runs from this checkout. In an org's own repo the drafts are the product.
 /drafts/
 /.state.json
+/runs/
