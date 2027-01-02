@@ -314,11 +314,16 @@ as its own SSO profile, so one contract runs in both places.
 `id-token: write` permission as comments. The role's trust policy must match
 the subject the runner's token carries:
 `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` prints it as
-`sub_claim_prefix`, and the policy's `token.actions.githubusercontent.com:sub`
-is that prefix followed by `:ref:refs/heads/<branch>`. Where that command
+`sub_claim_prefix`. For a job that names no `environment:`, the policy's
+`token.actions.githubusercontent.com:sub` is that prefix followed by
+`:ref:refs/heads/<branch>`; a job that names one carries
+`:environment:<name>` instead. Where that command
 shows `use_immutable_subject: true`, the prefix also carries the owner's and
 the repository's IDs (`repo:<owner>@<id>/<repo>@<id>`), so a policy written
 from the usual `repo:<owner>/<repo>:…` example never matches.
+The role's credentials last one hour by default and are not renewed during
+the run, so a cycle longer than that fails its later calls: raise the role's
+maximum session duration and set `role-duration-seconds` to match.
 A profile made by `aws login` holds console credentials, which botocore reads
 only with its CRT add-on: without it the first model call fails asking for
 `botocore[crt]`, though `check` says ready, because `check` loads no

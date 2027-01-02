@@ -44,6 +44,10 @@ jobs:
       # the profile the contract names. Set AWS_ROLE_ARN, AWS_REGION and
       # AWS_ACCOUNT_ID as repository variables, uncomment id-token above, and
       # drop the API key secrets from the run step.
+      # The credentials last one hour by default and are not renewed during the
+      # run. For a longer cycle, raise the role's maximum session duration and
+      # add role-duration-seconds to match; a value above the role's maximum
+      # makes the sign-in fail.
       # - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
       #   with:
       #     role-to-assume: ${{ vars.AWS_ROLE_ARN }}
