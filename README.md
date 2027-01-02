@@ -405,6 +405,11 @@ printed report to a file as well, on a quiet or failed day too (#3).
 `scheduling/crontab.example` is the same for a machine you own. Both are
 copies to adapt, not files the runtime reads. Each runs in the directory that
 holds your `pyproject.toml` and contract.
+The report quotes what the models wrote, and a GitHub runner acts on an
+output line that starts with a workflow command such as `::add-mask::…`,
+indented or not, or that holds the older `##[error]…` form anywhere. So the Actions example turns commands off around the run with
+`::stop-commands::` and a token made fresh for each run (#23). Keep that in
+any step that prints the report.
 
 The Actions workflow sets `OPINION_GALLERY_GITHUB_REPO` to its repository.
 An explicit `repo: ""` or bare `repo:` (YAML null) in the contract disables

@@ -8,7 +8,9 @@ for the same calls again.
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 
 import yaml
 
@@ -101,3 +103,22 @@ def test_the_commented_bedrock_sign_in_parses_and_comes_before_the_run():
     assert i < names.index("Run the gallery")
     # The profile the gallery's preflight insists on off AWS compute.
     assert job["steps"][i]["with"]["aws-profile"].strip()
+
+
+def test_the_run_step_prints_the_gallery_output_with_workflow_commands_off(tmp_path):
+    # Model text in the report must reach the log as text, not as a command (#23).
+    # Run the step's own script with a stand-in uv that prints such a line.
+    fake = tmp_path / "bin" / "uv"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\necho "  ::add-mask::a persona reason"\nexit 3\n')
+    fake.chmod(0o755)
+    # The contract path is a placeholder to fill in; as shipped the shell reads <org> as a redirect.
+    script = _steps()["Run the gallery"]["run"].replace("contracts/<org>", "contracts/example")
+    env = {**os.environ, "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run(["bash", "-e", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    lines = done.stdout.splitlines()
+    start = re.fullmatch(r"::stop-commands::([0-9a-f]{32})", lines[0])
+    assert start, lines
+    assert lines[1:] == ["  ::add-mask::a persona reason", f"::{start.group(1)}::"]
+    # The gallery's exit code still decides the step.
+    assert done.returncode == 3

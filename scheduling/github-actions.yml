@@ -64,9 +64,18 @@ jobs:
         timeout-minutes: 120
         # One report file per attempt, so a quiet morning leaves something to
         # read once the runner is gone; the commit step below keeps it.
-        run: >-
-          uv run --locked opinion-gallery run --contract contracts/<org>
-          --report-file "runs/$(date -u +%Y-%m-%dT%H%MZ)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.md"
+        # The report quotes what the models wrote, and the runner would act on
+        # a line in it shaped like a workflow command (#23). Between the two
+        # echo lines it reads the output as plain text. The token is new each
+        # run, so nothing in the output can end that early.
+        run: |
+          token="$(openssl rand -hex 16)"
+          echo "::stop-commands::$token"
+          status=0
+          uv run --locked opinion-gallery run --contract contracts/<org> \
+            --report-file "runs/$(date -u +%Y-%m-%dT%H%MZ)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.md" || status=$?
+          echo "::$token::"
+          exit "$status"
         env:
           # whichever of these provider.api_key_env names
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
