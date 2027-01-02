@@ -8,6 +8,10 @@ for the same calls again.
 
 from __future__ import annotations
 
+import os
+import re
+import subprocess
+
 import yaml
 
 from conftest import ROOT
@@ -66,3 +70,22 @@ def test_a_run_with_a_dead_feed_exits_non_zero_after_saving_state_and_drafts(tmp
     assert code == cli.EXIT_PARTIAL
     assert (tmp_path / "state.json").is_file()
     assert any((tmp_path / "drafts").rglob("*.md"))
+
+
+def test_the_run_step_prints_the_gallery_output_with_workflow_commands_off(tmp_path):
+    # Model text in the report must reach the log as text, not as a command (#23).
+    # Run the step's own script with a stand-in uv that prints such a line.
+    fake = tmp_path / "bin" / "uv"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\necho "  ::add-mask::a persona reason"\nexit 3\n')
+    fake.chmod(0o755)
+    # The contract path is a placeholder to fill in; as shipped the shell reads <org> as a redirect.
+    script = _steps()["Run the gallery"]["run"].replace("contracts/<org>", "contracts/example")
+    env = {**os.environ, "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run(["bash", "-e", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    lines = done.stdout.splitlines()
+    start = re.fullmatch(r"::stop-commands::([0-9a-f]{32})", lines[0])
+    assert start, lines
+    assert lines[1:] == ["  ::add-mask::a persona reason", f"::{start.group(1)}::"]
+    # The gallery's exit code still decides the step.
+    assert done.returncode == 3
