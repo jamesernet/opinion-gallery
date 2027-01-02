@@ -14,6 +14,22 @@ import httpx
 from .config import ProviderConfig
 
 MARKER_RE = re.compile(r"<!-- opinion_gallery:task=(?P<task>[\w-]+)(?: persona=(?P<persona>[\w-]+))? -->")
+TOKEN_LIMIT_RE = re.compile(r"max(?:imum)?[ _](?:output )?tokens", re.IGNORECASE)
+
+
+def _token_hint(error: str, system: str, max_tokens: int) -> str:
+    """Name the setting to lower when a provider refuses the output ceiling (#11).
+
+    `check` makes no model call, so a ceiling above the model's limit is only
+    found here, on every call of the task it belongs to.
+    """
+    if not TOKEN_LIMIT_RE.search(error):
+        return ""
+    m = MARKER_RE.search(system)
+    task = m.group("task") if m else "<task>"
+    # The merge call reads the draft ceiling (pipeline.merge), so name that key.
+    task = {"merge": "draft"}.get(task, task)
+    return f"; the model's output limit is below the requested ceiling: lower provider.max_tokens.{task} (now {max_tokens}) in config.yml"
 
 
 class LLMError(RuntimeError):
@@ -117,7 +133,7 @@ class AnthropicLLM:
         try:
             response = self.client.messages.create(**kwargs)
         except Exception as e:  # the SDK's typed errors all end up here; the message carries the status
-            raise LLMError(f"anthropic: {type(e).__name__}: {e}") from None
+            raise LLMError(f"anthropic: {type(e).__name__}: {e}{_token_hint(str(e), system, max_tokens)}") from None
         if getattr(response, "stop_reason", None) == "refusal":
             raise LLMError("anthropic: the model refused this request")
         return "".join(getattr(b, "text", "") for b in response.content if getattr(b, "type", "") == "text")
@@ -172,7 +188,7 @@ class BedrockLLM:
         except LLMError:
             raise
         except Exception as e:
-            raise LLMError(f"bedrock: {type(e).__name__}: {e}") from None
+            raise LLMError(f"bedrock: {type(e).__name__}: {e}{_token_hint(str(e), system, max_tokens)}") from None
 
 
 class FakeLLM:

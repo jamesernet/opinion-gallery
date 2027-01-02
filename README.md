@@ -313,7 +313,10 @@ credentials. Add it to your project's dependencies, or run with
 because it is a large native library that a role on AWS compute and an SSO
 profile do not need (#10). Model and regional availability do
 not prove invocation access; test a call with that identity. Converse models
-can differ in system-prompt support and output limits. The adapter reports
+can differ in system-prompt support and output limits. A `max_tokens` ceiling
+above a model's output limit fails every call of that task, and `check`, which
+makes no model call, cannot see it; the error names the setting to lower
+(#11). The adapter reports
 blocked or truncated output as a failure, and `evaluate --json` includes
 Bedrock token usage, elapsed time and prompt/case hashes. Native structured
 output is not assumed: the same schema is requested in text and validated

@@ -139,3 +139,40 @@ def test_a_blank_bedrock_region_is_listed_with_the_other_blanks(tmp_path, capsys
     out = capsys.readouterr().out
     assert "blank: provider.region" in out and "blank: provider.model" in out
     assert "problem: provider.region is still a template blank" in out
+
+
+class ValidationException(Exception):
+    """Named as botocore names the error a model raises for a request it will not take."""
+
+
+class RaisingClient:
+    def __init__(self, message):
+        self.message = message
+
+    def converse(self, **kwargs):
+        raise ValidationException(f"An error occurred (ValidationException) when calling the Converse operation: {self.message}")
+
+
+def test_a_token_ceiling_above_the_models_limit_names_the_setting_to_lower():
+    # Every call used to fail with the provider's text alone, and `check` still said ready (#11).
+    model = BedrockLLM("amazon.nova-pro-v1:0", "us-west-2", client=RaisingClient("The maximum tokens you requested exceeds the model limit of 10000."))
+    system = "<!-- opinion_gallery:task=triage persona=skeptic -->\npersona"
+    with pytest.raises(LLMError) as e:
+        model.complete(system, "user", max_tokens=12000)
+    message = str(e.value)
+    assert "ValidationException" in message and "model limit of 10000" in message
+    assert "lower provider.max_tokens.triage (now 12000) in config.yml" in message
+
+
+def test_another_validation_error_gets_no_token_hint():
+    model = BedrockLLM("model", "us-west-2", client=RaisingClient("The provided model identifier is invalid."))
+    with pytest.raises(LLMError) as e:
+        model.complete("<!-- opinion_gallery:task=draft persona=skeptic -->", "user", max_tokens=12000)
+    assert "max_tokens" not in str(e.value)
+
+
+def test_the_merge_steps_hint_names_the_draft_ceiling_it_reads():
+    # pipeline.merge is marked `merge` but reads provider.max_tokens.draft.
+    model = BedrockLLM("model", "us-west-2", client=RaisingClient("The maximum tokens you requested exceeds the model limit of 10000."))
+    with pytest.raises(LLMError, match=r"lower provider\.max_tokens\.draft \(now 12000\)"):
+        model.complete("<!-- opinion_gallery:task=merge -->", "user", max_tokens=12000)
