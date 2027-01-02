@@ -1,6 +1,6 @@
 [project]
 name = "opinion-gallery"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI personas read a feed on an org's behalf, draft when they have a strong opinion, debate once, and hand everything to a person."
 requires-python = ">=3.12"
 license = "Apache-2.0"

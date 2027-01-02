@@ -117,7 +117,7 @@ copy is free to drift.
    version = "0"
    requires-python = ">=3.12"
    dependencies = [
-     "opinion-gallery[anthropic] @ git+https://github.com/jamesernet/opinion-gallery@v0.1.0",
+     "opinion-gallery[anthropic] @ git+https://github.com/jamesernet/opinion-gallery@v0.2.0",
    ]
 
    [tool.uv]
