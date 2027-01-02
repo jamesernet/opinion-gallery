@@ -55,7 +55,7 @@ def preflight(contract: Contract, env: Mapping[str, str]) -> list[str]:
     if not contract.guardrails_match_shipped and not cfg.guardrails.modified:
         problems.append("guardrails.md differs from the shipped copy; set guardrails.modified: true and say why in shared.md")
     for b in cfg.blanks():
-        if b.startswith(("org.name", "feed.sources", "provider.model", "review.reviewers")):
+        if b.startswith(("org.name", "feed.sources", "provider.model", "provider.region", "review.reviewers")):
             if b == "provider.model" and cfg.provider.kind == "fake":
                 continue
             problems.append(f"{b} is still a template blank")
@@ -318,6 +318,15 @@ def format_report(report: RunReport, contract: Contract) -> str:
             title = by_id[t.story_id].title if t.story_id in by_id else t.story_id
             reason = t.error or ("editorial check: " + t.admission_reason if t.outcome == "declined" else t.reason)
             lines.append(f"| {t.persona} | {t.stance} | {t.direction or '-'} | {t.section} | {title[:60]} | {reason[:80]} |")
+        # The table cuts a reason short, and a refusal's reason is what the
+        # reviewer has to judge, so each is printed whole below it (#14).
+        refused = [t for t in report.triages if t.outcome == "declined" and not t.error]
+        if refused:
+            lines += ["", "Editorial checks that refused:"]
+            for t in sorted(refused, key=lambda t: (-t.stance, t.persona)):
+                title = by_id[t.story_id].title if t.story_id in by_id else t.story_id
+                body = "\n  ".join(l.strip() for l in (t.admission_reason or "").strip().splitlines() if l.strip())
+                lines.append(f'- {t.persona}, "{title}":\n  {body}')
     if report.results:
         lines += ["", "Pieces:"]
         for r in report.results:
