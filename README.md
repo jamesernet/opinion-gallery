@@ -305,6 +305,20 @@ On AWS, remove `profile` and give the worker an IAM role with access to the
 chosen model. Locally, name the intended org's profile: preflight refuses an
 empty `profile` unless `AWS_EXECUTION_ENV` says the run is on AWS compute, so an
 absent setting cannot silently route to a personal login.
+A GitHub runner is neither: it has no profile and is not AWS compute (#2).
+There, have `aws-actions/configure-aws-credentials` assume a role by OIDC and
+write the role's short-lived credentials to a named profile (`aws-profile:`),
+and name that profile in the contract. A workstation can define the same name
+as its own SSO profile, so one contract runs in both places.
+`scheduling/github-actions.yml` carries the sign-in step and the
+`id-token: write` permission as comments. The role's trust policy must match
+the subject the runner's token carries:
+`gh api repos/<owner>/<repo>/actions/oidc/customization/sub` prints it as
+`sub_claim_prefix`, and the policy's `token.actions.githubusercontent.com:sub`
+is that prefix followed by `:ref:refs/heads/<branch>`. Where that command
+shows `use_immutable_subject: true`, the prefix also carries the owner's and
+the repository's IDs (`repo:<owner>@<id>/<repo>@<id>`), so a policy written
+from the usual `repo:<owner>/<repo>:…` example never matches.
 A profile made by `aws login` holds console credentials, which botocore reads
 only with its CRT add-on: without it the first model call fails asking for
 `botocore[crt]`, though `check` says ready, because `check` loads no
